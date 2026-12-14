@@ -1,0 +1,32 @@
+name: Build flhelper VST3 (Windows)
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout JUCE 8
+        uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: 8.0.10
+          path: external/JUCE
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DJUCE_SOURCE_DIR="${{ github.workspace }}/external/JUCE"
+      - name: Build VST3
+        run: cmake --build build --config Release --target flhelper_VST3 --parallel
+      - name: Collect plugin
+        shell: pwsh
+        run: |
+          $p = Get-ChildItem build -Directory -Filter "flhelper.vst3" -Recurse | Select-Object -First 1
+          if (-not $p) { throw "flhelper.vst3 not found" }
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          Copy-Item -Recurse $p.FullName artifacts/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flhelper-windows-x64-vst3
+          path: artifacts/flhelper.vst3
+          if-no-files-found: error
